@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import { NextResponse } from "next/server";
 import { getPrisma } from "@/lib/db";
 import { createWebPushTransport, isPushConfigured, processPushDeliveries } from "@/lib/admin-push";
@@ -10,7 +11,7 @@ import { createWebPushTransport, isPushConfigured, processPushDeliveries } from 
  */
 export async function POST(request: Request) {
   const secret = request.headers.get("x-cron-secret");
-  if (!process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
+  if (!runtimeEnv().CRON_SECRET || secret !== runtimeEnv().CRON_SECRET) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!isPushConfigured()) {

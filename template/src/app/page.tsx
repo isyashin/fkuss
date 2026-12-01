@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import Link from "next/link";
 import { getSiteRestaurant, getSiteMenu, getSitePromos, getSitePages, getSiteTheme, getSiteSettings, contentAssetUrl } from "@/lib/site";
 import { isOpenAt, resolveSchedule, nowInTimeZone } from "@/lib/hours";
@@ -124,7 +125,7 @@ export default async function HomePage() {
             cabinetEnabled={cabinet.enabled}
             initialAddress={lastAddress}
             pickupAddress={restaurant.address}
-            ymapsKey={process.env.YANDEX_MAPS_API_KEY ?? ""}
+            ymapsKey={runtimeEnv().YANDEX_MAPS_API_KEY ?? ""}
           />
         </div>
 

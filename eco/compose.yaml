@@ -1,0 +1,92 @@
+name: fkuss-eco
+x-logging: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+services:
+  db:
+    image: postgres:17-alpine
+    logging: *bounded-logs
+    restart: unless-stopped
+    env_file: ../secrets/postgres.env
+    ports: ["127.0.0.1:5450:5432"]
+    volumes: ["../data/postgres:/var/lib/postgresql/data"]
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=60"]
+    mem_limit: 384m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eco_owner -d postgres"]
+      interval: 5s
+      retries: 12
+    networks: [eco]
+  storefront:
+    image: ${ECO_STOREFRONT_IMAGE:?Set immutable release image}
+    logging: *bounded-logs
+    restart: unless-stopped
+    user: "${ECO_UID:-1000}:${ECO_GID:-1000}"
+    environment:
+      NODE_ENV: production
+      FKUSS_ECO: "1"
+      ECO_TEST_MODE: "1"
+      ECO_TENANTS_FILE: /run/eco/tenants.json
+      ECO_MAX_ACTIVE_TENANTS: "16"
+      ECO_DB_POOL_MAX: "2"
+      NODE_OPTIONS: --max-old-space-size=320
+      PORT: "3000"
+    volumes:
+      - ../secrets/runtime:/run/eco:ro
+      - ../sites:/sites
+    ports: ["127.0.0.1:8200:3000"]
+    mem_limit: 512m
+    cpus: 1.5
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/_eco/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [eco]
+  platform:
+    image: ${ECO_PLATFORM_IMAGE:?Set immutable release image}
+    command: ["node_modules/.bin/next", "start", "--hostname", "0.0.0.0"]
+    logging: *bounded-logs
+    restart: unless-stopped
+    user: "${ECO_UID:-1000}:${ECO_GID:-1000}"
+    env_file: ../secrets/platform.env
+    environment:
+      ECO_TEST_MODE: "1"
+      ECO_STOREFRONT_URL: http://storefront:3000
+      NODE_OPTIONS: --max-old-space-size=192
+      EXPORT_DIR: /exports
+      PORT: "3000"
+    volumes: ["../exports:/exports:ro"]
+    ports: ["127.0.0.1:8201:3000"]
+    mem_limit: 320m
+    cpus: 0.75
+    pids_limit: 96
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [eco]
+  mail:
+    image: axllent/mailpit:v1.34.0
+    logging: *bounded-logs
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: "500"
+      MP_DATABASE: /data/mailpit.db
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports: ["127.0.0.1:8225:8025"]
+    volumes: ["../data/mail:/data"]
+    mem_limit: 96m
+    cpus: 0.25
+    networks: [eco]
+networks:
+  eco:
+    name: fkuss-eco

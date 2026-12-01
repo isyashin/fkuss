@@ -1,3 +1,4 @@
+import { runtimeEnv, currentTenant, tenantCache } from "@/lib/tenancy";
 /** Доступ к биллингу платформы по site key (серверная сторона). */
 
 export interface SiteBilling {
@@ -18,11 +19,15 @@ export interface SiteBilling {
 }
 
 export function platformConfigured(): boolean {
-  return Boolean(process.env.PLATFORM_URL && process.env.SITE_KEY);
+  return Boolean(runtimeEnv().PLATFORM_URL && runtimeEnv().SITE_KEY);
 }
 
 const BILLING_CACHE_MS = 60_000;
-let billingCache: { at: number; data: SiteBilling | null } | null = null;
+type BillingCache = { at: number; data: SiteBilling | null } | null;
+const legacyCache: { value: BillingCache } = { value: null };
+function billingCacheHolder(): { value: BillingCache } {
+  return currentTenant() ? tenantCache("billing", () => ({ value: null as BillingCache }))! : legacyCache;
+}
 
 /**
  * Биллинг платформы с таймаутом и коротким кэшем: страницы админки не должны
@@ -30,11 +35,12 @@ let billingCache: { at: number; data: SiteBilling | null } | null = null;
  */
 export async function fetchMyBilling(): Promise<SiteBilling | null> {
   if (!platformConfigured()) return null;
+  const billingCache = billingCacheHolder().value;
   if (billingCache && Date.now() - billingCache.at < BILLING_CACHE_MS) return billingCache.data;
   let data: SiteBilling | null = null;
   try {
-    const response = await fetch(`${process.env.PLATFORM_URL}/api/sites/me`, {
-      headers: { "X-Site-Key": process.env.SITE_KEY! },
+    const response = await fetch(`${runtimeEnv().PLATFORM_URL}/api/sites/me`, {
+      headers: { "X-Site-Key": runtimeEnv().SITE_KEY! },
       cache: "no-store",
       signal: AbortSignal.timeout(3000),
     });
@@ -42,12 +48,12 @@ export async function fetchMyBilling(): Promise<SiteBilling | null> {
   } catch {
     data = null;
   }
-  billingCache = { at: Date.now(), data };
+  billingCacheHolder().value = { at: Date.now(), data };
   return data;
 }
 
 function invalidateBillingCache(): void {
-  billingCache = null;
+  billingCacheHolder().value = null;
 }
 
 export async function requestTopup(
@@ -56,9 +62,9 @@ export async function requestTopup(
 ): Promise<{ confirmationUrl?: string; error?: string }> {
   if (!platformConfigured()) return { error: "Платформа не подключена" };
   try {
-    const response = await fetch(`${process.env.PLATFORM_URL}/api/billing/topup`, {
+    const response = await fetch(`${runtimeEnv().PLATFORM_URL}/api/billing/topup`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Site-Key": process.env.SITE_KEY! },
+      headers: { "Content-Type": "application/json", "X-Site-Key": runtimeEnv().SITE_KEY! },
       body: JSON.stringify({ amountRub, returnUrl }),
       signal: AbortSignal.timeout(5000),
     });

@@ -1,10 +1,11 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerPin, ownerPinSchema, setOwnerPin } from "@/lib/admin-pin";
 
 /** Управление PIN владельца сайта — только с site key платформы. */
 function authorized(request: Request): boolean {
-  const key = process.env.SITE_KEY;
+  const key = runtimeEnv().SITE_KEY;
   return Boolean(key) && request.headers.get("x-site-key") === key;
 }
 

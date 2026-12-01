@@ -1,3 +1,4 @@
+import { smtpUrl } from "./smtp-config";
 /** Владелец сайта: вход по email-коду (коды в БД — надёжно между процессами). */
 import { cookies } from "next/headers";
 import { randomInt, createHmac, timingSafeEqual } from "node:crypto";
@@ -58,8 +59,8 @@ export async function requestOwnerCode(email: string): Promise<{ devCode?: strin
 
   try {
     const nodemailer = (await import("nodemailer")).default;
-    if (!process.env.SMTP_URL) throw new Error("no smtp");
-    await nodemailer.createTransport(process.env.SMTP_URL).sendMail({
+    if (!smtpUrl()) throw new Error("no smtp");
+    await nodemailer.createTransport(smtpUrl()).sendMail({
       from: process.env.SMTP_FROM ?? "noreply@platform",
       to: email,
       subject: "Код входа в кабинет платформы",

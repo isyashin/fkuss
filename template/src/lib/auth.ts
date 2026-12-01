@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 /**
  * Авторизация гостей: email + одноразовый 6-значный код.
  * Сессия — httpOnly cookie на 30 дней.
@@ -17,8 +18,8 @@ export const SESSION_TTL_DAYS = 30;
  *  на прод-сборке (NODE_ENV=production) требуется ещё SITE_ENV=dev. */
 export function isDevGuestLoginEnabled(): boolean {
   return (
-    process.env.DEV_GUEST_LOGIN === "1" &&
-    (process.env.NODE_ENV !== "production" || process.env.SITE_ENV === "dev")
+    runtimeEnv().DEV_GUEST_LOGIN === "1" &&
+    (process.env.NODE_ENV !== "production" || runtimeEnv().SITE_ENV === "dev")
   );
 }
 
@@ -45,7 +46,7 @@ export async function attachGuestSession(sessionId: string): Promise<void> {
     httpOnly: true,
     sameSite: "lax",
     // В проде HTTPS (Caddy). Флаг INSECURE_HTTP=1 — только для тестов по http.
-    secure: process.env.NODE_ENV === "production" && process.env.INSECURE_HTTP !== "1",
+    secure: process.env.NODE_ENV === "production" && runtimeEnv().INSECURE_HTTP !== "1",
     maxAge: SESSION_TTL_DAYS * 24 * 3600,
     path: "/",
   });
@@ -71,7 +72,7 @@ export async function requestAuthCode(email: string): Promise<{ devCode?: string
     const { getSiteSettings } = await import("./site");
     const { normalizeGuestCabinet } = await import("./guest-cabinet");
     const exposeCode =
-      process.env.AUTH_DEV_CODE === "1" ||
+      runtimeEnv().AUTH_DEV_CODE === "1" ||
       process.env.NODE_ENV !== "production" ||
       normalizeGuestCabinet(await getSiteSettings()).authMode === "screen";
     return exposeCode ? { devCode: code } : { deliveryFailed: true };
@@ -131,9 +132,9 @@ export async function logout(): Promise<void> {
   }
   jar.delete(SESSION_COOKIE);
   jar.set(GUEST_ORDER_COOKIE, "", { path: "/", maxAge: 0, httpOnly: true, sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && process.env.INSECURE_HTTP !== "1" });
+    secure: process.env.NODE_ENV === "production" && runtimeEnv().INSECURE_HTTP !== "1" });
   jar.set(ORDER_CONFIRMATION_COOKIE, "", {
     path: ORDER_CONFIRMATION_COOKIE_PATH, maxAge: 0, httpOnly: true, sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && process.env.INSECURE_HTTP !== "1",
+    secure: process.env.NODE_ENV === "production" && runtimeEnv().INSECURE_HTTP !== "1",
   });
 }

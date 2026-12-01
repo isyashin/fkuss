@@ -1,3 +1,4 @@
+import http from "node:http";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { GUEST_SESSION_COOKIE, ADMIN_SESSION_COOKIE, ORDER_CONFIRMATION_COOKIE, GUEST_ORDER_COOKIE } from "./lib/auth-cookie-names";
@@ -20,7 +21,14 @@ export default function proxy(request: NextRequest) {
   if (isPage) {
     // fire-and-forget: просмотры не должны тормозить страницу.
     // Через внутренний роут — в proxy нельзя тянуть pg напрямую (edge-runtime)
-    void fetch(new URL("/api/pv", request.url), { method: "POST" }).catch(() => {});
+    if (process.env.FKUSS_ECO === "1") {
+      const req = http.request(`http://127.0.0.1:${process.env.PORT || 3000}/api/pv`, {
+        method: "POST", headers: { Host: request.headers.get("host") ?? "" }, signal: AbortSignal.timeout(3000),
+      }, response => response.resume());
+      req.on("error", () => {}); req.end();
+    } else {
+      void fetch(new URL("/api/pv", request.url), { method: "POST" }).catch(() => {});
+    }
   }
 
   // Путь для root layout: фон витрины не применяется в /admin

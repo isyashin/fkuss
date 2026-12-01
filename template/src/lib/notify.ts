@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 /** Уведомления о заказах/бронях в каналы ресторана. Этап 4 наполняет реализации. */
 import { getPrisma } from "./db";
 import { getSiteSettings } from "./site";
@@ -71,7 +72,8 @@ export async function notifyNewBooking(reservationId: string): Promise<void> {
 }
 
 async function sendTelegram(chatId: string, text: string): Promise<void> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (runtimeEnv().ECO_TEST_MODE === "1") return;
+  const token = runtimeEnv().TELEGRAM_BOT_TOKEN;
   if (!token || !chatId) return;
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
@@ -81,7 +83,8 @@ async function sendTelegram(chatId: string, text: string): Promise<void> {
 }
 
 async function sendMax(chatId: string, text: string): Promise<void> {
-  const token = process.env.MAX_BOT_TOKEN;
+  if (runtimeEnv().ECO_TEST_MODE === "1") return;
+  const token = runtimeEnv().MAX_BOT_TOKEN;
   if (!token || !chatId) return;
   await fetch(`https://platform-api.max.ru/messages?chat_id=${chatId}`, {
     method: "POST",

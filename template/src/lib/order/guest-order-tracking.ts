@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { Order, Prisma } from "@/generated/prisma/client";
@@ -43,7 +44,7 @@ export async function ensureTrackingSession(request: Request) {
   }
   const token = existing ? trackingToken(request)! : randomBytes(48).toString("base64url");
   if (!existing) await prisma.guestOrderSession.create({ data: { id: trackingHash(token), expiresAt } });
-  response.cookies.set(GUEST_ORDER_COOKIE, token, { path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && process.env.INSECURE_HTTP !== "1", maxAge: GUEST_ORDER_TTL });
+  response.cookies.set(GUEST_ORDER_COOKIE, token, { path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && runtimeEnv().INSECURE_HTTP !== "1", maxAge: GUEST_ORDER_TTL });
   return response;
 }
 export function guestOrderSummary(order: Order, requestKey: string | null = null): GuestOrderSummary {

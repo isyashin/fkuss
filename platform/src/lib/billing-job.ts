@@ -11,6 +11,7 @@ import {
 const GRACE_DAYS = 3;
 
 export async function runBillingDaily(): Promise<string[]> {
+  if (process.env.ECO_TEST_MODE === "1") return ["Automatic billing disabled in Eco test mode"];
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
   const prisma = new PrismaClient({ adapter });
   const log: string[] = [];

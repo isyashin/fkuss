@@ -1,7 +1,9 @@
+import { tenantKey } from "./tenancy";
 /** Простейший in-memory rate limit (на процесс). Для мультитенантного проде — Redis. */
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
 export function rateLimit(key: string, limit: number, windowMs: number): boolean {
+  key = `${tenantKey()}:${key}`;
   const now = Date.now();
   const bucket = buckets.get(key);
   if (!bucket || bucket.resetAt < now) {

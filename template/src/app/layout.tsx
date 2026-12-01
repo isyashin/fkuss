@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import type { Metadata } from "next";
 import Script from "next/script";
 import { headers } from "next/headers";
@@ -84,6 +85,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <style>{`:root { ${style} }${bgStyle}`}</style>
       </head>
       <body className="min-h-full flex flex-col">
+        {runtimeEnv().ECO_TEST_MODE === "1" && <div role="note" className="bg-amber-100 px-3 py-2 text-center text-xs text-amber-950">Тестовая копия fkussEco. Оплата и уведомления работают в тестовом режиме.</div>}
         <SiteHeader />
         {children}
         <GuestOrderTracker restaurantPhone={restaurant.phone} loyaltyEnabled={isLoyaltyEnabled(settings)} />

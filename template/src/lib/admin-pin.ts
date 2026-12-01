@@ -1,3 +1,4 @@
+import { runtimeEnv, tenantKey } from "@/lib/tenancy";
 /**
  * PIN владельца: второй уровень доступа к админке сайта.
  * Сотрудник с валидным unlock-cookie получает права владельца на сессию.
@@ -18,7 +19,7 @@ const ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
 export const ownerPinSchema = /^\d{4,6}$/;
 
 function secret(): string {
-  return process.env.CRON_SECRET ?? "owner-pin-dev-secret";
+  return runtimeEnv().CRON_SECRET ?? "owner-pin-dev-secret";
 }
 
 function sign(payload: string): string {
@@ -46,9 +47,13 @@ export function generateOwnerPin(): string {
 
 // Rate limit попыток ввода (in-memory, на процесс)
 const attempts = new Map<string, { count: number; resetAt: number }>();
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, value] of attempts) if (value.resetAt < now) attempts.delete(key);
+}, 60_000).unref();
 
 export function pinAttemptsLeft(key: string): number {
-  const bucket = attempts.get(key);
+  const bucket = attempts.get(tenantKey() + ":" + key);
   if (!bucket || bucket.resetAt < Date.now()) return MAX_ATTEMPTS;
   return Math.max(0, MAX_ATTEMPTS - bucket.count);
 }
@@ -56,7 +61,7 @@ export function pinAttemptsLeft(key: string): number {
 /** Проверка PIN: rate limit 5 попыток/10 мин, timing-safe сравнение. */
 export async function verifyOwnerPin(pin: string, actorId: string, ip: string): Promise<{ ok: boolean; error?: string }> {
   const key = `${actorId}:${ip}`;
-  const bucket = attempts.get(key);
+  const bucket = attempts.get(tenantKey() + ":" + key);
   if (bucket && bucket.resetAt >= Date.now() && bucket.count >= MAX_ATTEMPTS) {
     return { ok: false, error: "Слишком много попыток. Подождите несколько минут." };
   }
@@ -67,7 +72,7 @@ export async function verifyOwnerPin(pin: string, actorId: string, ip: string): 
   const match = current !== "" && provided.length === expected.length && timingSafeEqual(provided, expected);
 
   if (!bucket || bucket.resetAt < Date.now()) {
-    attempts.set(key, { count: 1, resetAt: Date.now() + ATTEMPT_WINDOW_MS });
+    attempts.set(tenantKey() + ":" + key, { count: 1, resetAt: Date.now() + ATTEMPT_WINDOW_MS });
   } else {
     bucket.count += 1;
   }
@@ -81,7 +86,7 @@ export async function setPinUnlockCookie(actorId: string): Promise<void> {
   (await cookies()).set(COOKIE, `${payload}.${sign(payload)}`, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && process.env.INSECURE_HTTP !== "1",
+    secure: process.env.NODE_ENV === "production" && runtimeEnv().INSECURE_HTTP !== "1",
     maxAge: TTL_MS / 1000,
     path: "/",
   });

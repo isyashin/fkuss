@@ -1,0 +1,29 @@
+name: eco-release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  images:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      max-parallel: 2
+      matrix:
+        app: [template, platform]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build exact main release
+        run: docker build -f eco/Dockerfile -t fkuss-eco-${{ matrix.app }}:${{ github.sha }} ${{ matrix.app }}
+      - name: Save immutable image
+        run: |
+          docker save fkuss-eco-${{ matrix.app }}:${{ github.sha }} | gzip -1 > eco-${{ matrix.app }}.tar.gz
+          sha256sum eco-${{ matrix.app }}.tar.gz > eco-${{ matrix.app }}.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eco-${{ matrix.app }}-${{ github.sha }}
+          path: |
+            eco-${{ matrix.app }}.tar.gz
+            eco-${{ matrix.app }}.sha256
+          retention-days: 7

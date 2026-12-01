@@ -1,17 +1,16 @@
+import { runtimeEnv } from "@/lib/tenancy";
 /** Ядро репортёра метрик: агрегаты из БД → платформа. */
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/generated/prisma/client";
+import { getPrisma } from "./db";
 import { getPageViews } from "./metrics-counter";
 
 export async function runMetricsReport(): Promise<Record<string, unknown>> {
-  const platformUrl = process.env.PLATFORM_URL;
-  const siteKey = process.env.SITE_KEY;
+  const platformUrl = runtimeEnv().PLATFORM_URL;
+  const siteKey = runtimeEnv().SITE_KEY;
   if (!platformUrl || !siteKey) {
     throw new Error("Нужны PLATFORM_URL и SITE_KEY");
   }
 
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
-  const prisma = new PrismaClient({ adapter });
+  const prisma = getPrisma();
 
   const date = new Date().toISOString().slice(0, 10);
   const dayStart = new Date(`${date}T00:00:00Z`);
@@ -42,7 +41,6 @@ export async function runMetricsReport(): Promise<Record<string, unknown>> {
     headers: { "Content-Type": "application/json", "X-Site-Key": siteKey },
     body: JSON.stringify(payload),
   });
-  await prisma.$disconnect();
 
   if (!response.ok) {
     throw new Error(`Платформа ответила ${response.status}`);

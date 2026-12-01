@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import { getPrisma } from "@/lib/db";
 import { applyPaymentEvent } from "@/lib/payments/apply-event";
 import { notFound, redirect } from "next/navigation";
@@ -10,7 +11,7 @@ export default async function MockPaymentPage({
 }: {
   searchParams: Promise<{ order?: string; next?: string }>;
 }) {
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_MOCK_PAYMENT !== "1") {
+  if (process.env.NODE_ENV === "production" && runtimeEnv().ALLOW_MOCK_PAYMENT !== "1") {
     notFound();
   }
 

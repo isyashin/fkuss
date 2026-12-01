@@ -5,7 +5,7 @@ import os
 import shutil
 import tarfile
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from .project import identifier, literal, slug, write_json
 
@@ -33,8 +33,13 @@ def export_site(project, name):
     directory.mkdir(exist_ok=True, mode=0o700)
     if shutil.disk_usage(directory).free < 1024**3:
         raise RuntimeError("Less than 1 GiB free; export postponed")
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    target = directory / f"eco-{name}-{stamp}.tar.gz"
+    instant = datetime.now(timezone.utc)
+    stamp = instant.strftime("%Y%m%d-%H%M%S")
+    target = directory / f"{name}-{stamp}.tar.gz"
+    while target.exists():
+        instant += timedelta(seconds=1)
+        stamp = instant.strftime("%Y%m%d-%H%M%S")
+        target = directory / f"{name}-{stamp}.tar.gz"
     # Only content and a DB dump. No env files, service keys or platform DB.
     with tempfile.TemporaryDirectory(prefix="eco-export-", dir=directory) as work:
         dump = Path(work) / "database.dump"
@@ -62,10 +67,15 @@ def process_exports(project):
         name = export_site(project, row["slug"])
         project.sql(db, f'''UPDATE "Site" SET "exportReadyPath"={literal(name)},"exportReadyAt"=NOW(),"exportExpiresAt"=NOW()+INTERVAL '24 hours'
           WHERE slug={literal(row['slug'])} AND "exportRequestedAt"={literal(row['exportRequestedAt'])}::timestamp AND "exportReadyPath" IS NULL;''')
-    # Delete only expired exports bearing this worker's own prefix.
+    # Delete only expired tenant archives inside this project export directory.
     active = {r["path"] for r in project.rows(db, 'SELECT "exportReadyPath" AS path FROM "Site" WHERE "exportReadyPath" IS NOT NULL')}
     now = datetime.now(timezone.utc).timestamp()
-    for path in project.path("exports").glob("eco-*.tar.gz"):
+    import re
+    owned = re.compile(r"([a-z0-9][a-z0-9-]*)-\d{8}-\d{6}\.tar\.gz\Z")
+    for path in project.path("exports").glob("*.tar.gz"):
+        match = owned.fullmatch(path.name)
+        if not match or match[1] not in {t["slug"] for t in project.tenants}:
+            continue
         safe = project.path(str(path.relative_to(project.root)))
         if safe.name not in active and now - safe.stat().st_mtime > 86400:
             safe.unlink()

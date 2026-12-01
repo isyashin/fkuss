@@ -8,7 +8,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from operations.project import Project, slug, identifier, write_json
 from operations.clone import test_settings
-from operations.archives import content_digest
+from operations.archives import content_digest, export_site
 
 class OperationBoundaries(unittest.TestCase):
     def test_test_settings_preserve_business_rules_and_original(self):
@@ -50,6 +50,24 @@ class OperationBoundaries(unittest.TestCase):
             with patch.object(project, "states", return_value=[]):
                 self.assertTrue(project.sync_states())
             self.assertEqual(project.tenants[0]["state"], "suspended")
+
+    def test_export_matches_platform_filename_contract_and_contains_no_env(self):
+        import tarfile
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work) / "fkussEco"
+            (root / "sites/a/content").mkdir(parents=True)
+            (root / "sites/a/content/menu.json").write_text("{}")
+            project = Mock(root=root)
+            project.path.side_effect = lambda name: root / name
+            project.dump.side_effect = lambda name, path: path.write_bytes(b"fixture-dump")
+            result = export_site(project, "a")
+            # This is the established platform export-access filename contract.
+            self.assertRegex(result, r"^a-\d{8}-\d{6}\.tar\.gz$")
+            with tarfile.open(root / "exports" / result) as archive:
+                self.assertIn("database.dump", archive.getnames())
+                self.assertIn("content/menu.json", archive.getnames())
+                self.assertFalse(any("secret" in name or name.endswith(".env") for name in archive.getnames()))
 
     def test_content_digest_changes_on_file_change(self):
         with tempfile.TemporaryDirectory() as work:

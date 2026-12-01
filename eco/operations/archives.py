@@ -10,6 +10,14 @@ from pathlib import Path
 from .project import identifier, literal, slug, write_json
 
 
+def file_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def content_digest(directory):
     digest = hashlib.sha256()
     count = 0
@@ -44,13 +52,16 @@ def export_site(project, name):
     with tempfile.TemporaryDirectory(prefix="eco-export-", dir=directory) as work:
         dump = Path(work) / "database.dump"
         project.dump(name, dump)
-        manifest = {"format": 1, "slug": name, "created_at": stamp, "database_sha256": hashlib.sha256(dump.read_bytes()).hexdigest(), "content": content_digest(project.path(f"sites/{name}/content"))}
+        manifest = {"format": 1, "slug": name, "created_at": stamp, "database_sha256": file_digest(dump), "content": content_digest(project.path(f"sites/{name}/content"))}
         write_json(Path(work) / "manifest.json", manifest)
         partial = target.with_suffix(".partial")
         with tarfile.open(partial, "w:gz") as archive:
             archive.add(dump, arcname="database.dump")
             archive.add(Path(work) / "manifest.json", arcname="manifest.json")
             archive.add(project.path(f"sites/{name}/content"), arcname="content")
+        if content_digest(project.path(f"sites/{name}/content")) != manifest["content"]:
+            partial.unlink(missing_ok=True)
+            raise RuntimeError("Content changed during export; retry")
         os.chmod(partial, 0o600)
         os.replace(partial, target)
     return target.name
@@ -95,7 +106,7 @@ def backup(project):
     for name in project.config["databases"]:
         dump = destination / (slug(name) + ".dump")
         project.dump(name, dump)
-        record["databases"][name] = hashlib.sha256(dump.read_bytes()).hexdigest()
+        record["databases"][name] = file_digest(dump)
         if name != "platform":
             content = project.path(f"sites/{name}/content")
             info = content_digest(content)

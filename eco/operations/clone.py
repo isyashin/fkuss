@@ -1,6 +1,5 @@
 """One-time dev clone. Source operations are read-only; destinations must be new."""
 import copy
-import hashlib
 import json
 import os
 import secrets
@@ -10,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 from .project import identifier, literal, slug, write_json
-from .archives import content_digest
+from .archives import content_digest, file_digest
 
 BUSINESS = ("Customer", "Order", "OrderItem", "BonusTransaction", "Reservation", "Dish", "Category", "AdminUser", "Site", "OwnerAccount", "Payment", "Invoice", "BalanceTransaction", "MetricSnapshot")
 
@@ -98,7 +97,7 @@ def clone(root, source_file):
         dump = dest / "database.dump"
         with dump.open("wb") as stream:
             command(["docker", "exec", item["database_container"], "pg_dump", "-U", user, "-d", db, "-Fc", "--no-owner", "--no-acl"], output=stream)
-        record["sources"][name]["dump_sha256"] = hashlib.sha256(dump.read_bytes()).hexdigest()
+        record["sources"][name]["dump_sha256"] = file_digest(dump)
         if name != "platform":
             original = Path(item["content"])
             before = content_digest(original)

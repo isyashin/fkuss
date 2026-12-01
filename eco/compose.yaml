@@ -1,7 +1,13 @@
 name: fkuss-eco
+x-logging: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 services:
   db:
     image: postgres:17-alpine
+    logging: *bounded-logs
     restart: unless-stopped
     env_file: ../secrets/postgres.env
     ports: ["127.0.0.1:5450:5432"]
@@ -16,6 +22,7 @@ services:
     networks: [eco]
   storefront:
     image: ${ECO_STOREFRONT_IMAGE:?Set immutable release image}
+    logging: *bounded-logs
     restart: unless-stopped
     user: "${ECO_UID:-1000}:${ECO_GID:-1000}"
     environment:
@@ -47,6 +54,7 @@ services:
   platform:
     image: ${ECO_PLATFORM_IMAGE:?Set immutable release image}
     command: ["node_modules/.bin/next", "start", "--hostname", "0.0.0.0"]
+    logging: *bounded-logs
     restart: unless-stopped
     user: "${ECO_UID:-1000}:${ECO_GID:-1000}"
     env_file: ../secrets/platform.env
@@ -68,6 +76,7 @@ services:
     networks: [eco]
   mail:
     image: axllent/mailpit:v1.34.0
+    logging: *bounded-logs
     restart: unless-stopped
     environment:
       MP_MAX_MESSAGES: "500"

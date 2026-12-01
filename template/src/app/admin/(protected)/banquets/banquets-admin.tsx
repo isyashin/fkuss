@@ -127,7 +127,7 @@ function HallRow({ hall }: { hall: BanquetHall }) {
       <div className="flex gap-3 items-start">
         <button onClick={() => fileRef.current?.click()} className="relative w-20 h-14 rounded-lg overflow-hidden bg-foreground/5 shrink-0" title="Добавить фото">
           {images[0] ? (
-            <Image src={contentAssetUrl(images[0])} alt={hall.name} fill sizes="80px" className="object-cover" />
+            <Image unoptimized src={contentAssetUrl(images[0])} alt={hall.name} fill sizes="80px" className="object-cover" />
           ) : (
             <span className="absolute inset-0 flex items-center justify-center text-muted text-xs">+ фото</span>
           )}
@@ -145,7 +145,7 @@ function HallRow({ hall }: { hall: BanquetHall }) {
         <div className="flex gap-2 overflow-x-auto pb-1">
           {images.map((image, index) => (
             <div key={index} className="relative w-16 h-12 rounded-lg overflow-hidden bg-foreground/5 shrink-0">
-              <Image src={contentAssetUrl(image)} alt={`${hall.name} ${index + 1}`} fill sizes="64px" className="object-cover" />
+              <Image unoptimized src={contentAssetUrl(image)} alt={`${hall.name} ${index + 1}`} fill sizes="64px" className="object-cover" />
               <button
                 disabled={pending}
                 onClick={() => startTransition(() => removeHallImage(hall.id, image))}

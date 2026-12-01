@@ -22,7 +22,8 @@ def main():
         clone(args.root, args.slug)
         return
     project = Project(args.root)
-    project.acquire()
+    if args.command != "status":
+        project.acquire()
     if args.command == "run":
         while True:
             try:

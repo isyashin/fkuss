@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import type { CreatePaymentInput, PaymentProvider, WebhookEvent } from "./types";
 
 const API_URL = "https://api.yookassa.ru/v3/payments";
@@ -79,7 +80,7 @@ export function createYookassaProvider(shopId: string, secret: string): PaymentP
 
     verifyWebhook(request) {
       // В тестах/sandbox разрешаем ослабить проверку явным флагом
-      if (process.env.YOOKASSA_WEBHOOK_INSECURE === "1") return true;
+      if (runtimeEnv().YOOKASSA_WEBHOOK_INSECURE === "1") return true;
       const ip =
         request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
         request.headers.get("x-real-ip") ??

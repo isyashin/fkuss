@@ -1,3 +1,4 @@
+import { runtimeEnv, currentTenant, tenantCache } from "@/lib/tenancy";
 /**
  * HTTP API Геокодера Яндекса (geocode-maps.yandex.ru/v1).
  * Бесплатный пакет: 1000 запросов/сутки на ключ, поэтому кэш LRU (лицензия
@@ -144,9 +145,13 @@ export function createGeocoder(deps: {
 let singleton: Geocoder | null = null;
 
 export function geocodeAddress(address: string, bounds?: GeocodeBounds): Promise<GeocodeResult> {
+  if (currentTenant()) {
+    const scoped = tenantCache("geocoder", () => createGeocoder({ apiKey: runtimeEnv().YANDEX_GEOCODER_API_KEY || runtimeEnv().YANDEX_MAPS_API_KEY || "" }));
+    return scoped!.geocode(address, bounds);
+  }
   if (!singleton) {
     singleton = createGeocoder({
-      apiKey: process.env.YANDEX_GEOCODER_API_KEY || process.env.YANDEX_MAPS_API_KEY || "",
+      apiKey: runtimeEnv().YANDEX_GEOCODER_API_KEY || runtimeEnv().YANDEX_MAPS_API_KEY || "",
     });
   }
   return singleton.geocode(address, bounds);

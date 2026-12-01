@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import { getPrisma } from "@/lib/db";
@@ -41,6 +42,7 @@ export default async function BanquetsPage() {
                   {images.map((image, index) => (
                     <div key={index} className="relative aspect-video w-full shrink-0 snap-center bg-foreground/5">
                       <Image
+                        unoptimized={runtimeEnv().FKUSS_ECO === "1"}
                         src={contentAssetUrl(image)}
                         alt={`${hall.name} — фото ${index + 1}`}
                         fill

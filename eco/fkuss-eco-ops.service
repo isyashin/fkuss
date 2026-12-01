@@ -1,0 +1,19 @@
+[Unit]
+Description=Fkuss Eco operations (isolated databases, serial jobs and exports)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=ilya
+WorkingDirectory=/home/ilya/fkussEco
+ExecStart=/usr/bin/python3 /home/ilya/fkussEco/src/eco/ops.py --root /home/ilya/fkussEco run
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+MemoryMax=128M
+CPUQuota=25%
+
+[Install]
+WantedBy=multi-user.target

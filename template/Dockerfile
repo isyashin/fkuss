@@ -19,6 +19,8 @@ COPY prisma ./prisma
 COPY prisma.config.ts ./
 COPY tsconfig.json ./
 COPY src/lib/db.ts src/lib/admin-users.ts src/lib/admin-password.ts src/lib/content-schema.ts src/lib/content-readiness.ts src/lib/pwa-icons.ts ./src/lib/
+COPY src/lib/tenancy.ts ./src/lib/
+COPY runtime ./runtime
 COPY scripts/bootstrap-admin.ts scripts/seed.ts scripts/validate-content.ts scripts/backfill-pwa-icons.ts ./scripts/
 COPY scripts/lib/validate.ts ./scripts/lib/
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build

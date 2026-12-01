@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getPrisma } from "./db";
@@ -13,7 +14,7 @@ export async function loginAdmin(login: string, password: string): Promise<boole
   (await cookies()).set(ADMIN_COOKIE, result.token, {
     httpOnly: true,
     sameSite: "strict",
-    secure: process.env.NODE_ENV === "production" && process.env.INSECURE_HTTP !== "1",
+    secure: process.env.NODE_ENV === "production" && runtimeEnv().INSECURE_HTTP !== "1",
     maxAge: SESSION_TTL_SECONDS,
     path: "/",
   });

@@ -3,6 +3,7 @@ import { createYookassaProvider } from "./yookassa";
 import type { PaymentProvider } from "./types";
 
 export function getPaymentProvider(provider: string): PaymentProvider | null {
+  if (process.env.ECO_TEST_MODE === "1" && provider !== "mock") return null;
   switch (provider) {
     case "mock":
       return mockProvider;

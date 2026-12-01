@@ -1,10 +1,11 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NextResponse } from "next/server";
 import { ORDER_CONFIRMATION_COOKIE, ORDER_CONFIRMATION_COOKIE_PATH } from "./auth-cookie-names";
 
 export const ORDER_CONFIRMATION_TTL_SECONDS = 7 * 24 * 3600;
 export function orderConfirmationSecret(): string | undefined {
-  return process.env.SITE_KEY || process.env.SESSION_SECRET || process.env.CRON_SECRET;
+  return runtimeEnv().SITE_KEY || runtimeEnv().SESSION_SECRET || runtimeEnv().CRON_SECRET;
 }
 function signature(payload: string, secret: string): string {
   return createHmac("sha256", secret).update("order-confirmation-v1." + payload).digest("base64url");
@@ -30,7 +31,7 @@ export function attachOrderConfirmation<T extends NextResponse>(response: T, id:
   const proof = createOrderConfirmationToken(id, orderConfirmationSecret());
   if (proof) response.cookies.set(ORDER_CONFIRMATION_COOKIE, proof, {
     httpOnly: true, sameSite: "lax", path: ORDER_CONFIRMATION_COOKIE_PATH,
-    secure: process.env.NODE_ENV === "production" && process.env.INSECURE_HTTP !== "1",
+    secure: process.env.NODE_ENV === "production" && runtimeEnv().INSECURE_HTTP !== "1",
     maxAge: ORDER_CONFIRMATION_TTL_SECONDS,
   });
   return response;

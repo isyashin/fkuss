@@ -1,0 +1,25 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { createTenantRegistry, runWithTenant } from "../runtime/tenant-context.cjs";
+vi.mock("pg", () => ({ Pool: class { totalCount = 0; idleCount = 0; waitingCount = 0; end = vi.fn(async () => {}); } }));
+vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: class {} }));
+vi.mock("@/generated/prisma/client", () => ({ PrismaClient: class { $disconnect = vi.fn(async () => {}); } }));
+import { getPrisma } from "@/lib/db";
+afterEach(() => vi.unstubAllEnvs());
+it("bounds active clients, keeps in-flight work and reuses an idle slot", async () => {
+  vi.stubEnv("FKUSS_ECO", "1");
+  vi.stubEnv("ECO_MAX_ACTIVE_TENANTS", "2");
+  const registry = createTenantRegistry(["one", "two", "three"].map(slug => ({ slug, domains: [slug + ".test"], env: { DATABASE_URL: `postgresql://${slug}:test@pg/${slug}`, CONTENT_DIR: `/sites/${slug}` } })));
+  const [one, two, three] = registry.tenants;
+  one.activeRequests = 1; two.activeRequests = 1;
+  const first = runWithTenant(one, getPrisma);
+  const second = runWithTenant(two, getPrisma);
+  expect(() => runWithTenant(three, getPrisma)).toThrow(/capacity/);
+  expect(first.$disconnect).not.toHaveBeenCalled();
+  expect(second.$disconnect).not.toHaveBeenCalled();
+  two.activeRequests = 0;
+  expect(runWithTenant(three, getPrisma)).toBeDefined();
+  await Promise.resolve();
+  expect(second.$disconnect).toHaveBeenCalledOnce();
+  expect(runWithTenant(one, getPrisma)).toBe(first);
+  expect(first.$disconnect).not.toHaveBeenCalled();
+});

@@ -1,0 +1,19 @@
+{
+  "mode": "full-dev-clone-test-only",
+  "restaurants": [
+    {
+      "slug": "example",
+      "app": "example-app-1",
+      "expected_app_id": "COPY_VERIFIED_CONTAINER_ID",
+      "database_container": "example-db-1",
+      "content": "/home/ilya/sites/example/content"
+    }
+  ],
+  "platform": {
+    "slug": "platform",
+    "app": "platform-app-1",
+    "expected_app_id": "COPY_VERIFIED_CONTAINER_ID",
+    "database_container": "platform-db-1",
+    "content": "/home/ilya/sites/platform/content"
+  }
+}

@@ -1,7 +1,9 @@
+import { smtpUrl } from "./smtp-config";
 /** Уведомления владельцам сайтов о балансе (email / Telegram). */
 import { getPrisma } from "./db";
 
 async function sendTelegram(chatId: string, text: string): Promise<boolean> {
+  if (process.env.ECO_TEST_MODE === "1") return false;
   const token = process.env.PLATFORM_TELEGRAM_BOT_TOKEN;
   if (!token) return false;
   const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -13,9 +15,9 @@ async function sendTelegram(chatId: string, text: string): Promise<boolean> {
 }
 
 async function sendEmail(to: string, subject: string, text: string): Promise<void> {
-  if (process.env.SMTP_URL) {
+  if (smtpUrl()) {
     const nodemailer = (await import("nodemailer")).default;
-    const transport = nodemailer.createTransport(process.env.SMTP_URL);
+    const transport = nodemailer.createTransport(smtpUrl());
     await transport.sendMail({ from: process.env.SMTP_FROM ?? "noreply@platform", to, subject, text });
   } else {
     console.log(`[notify:email] → ${to}: ${text}`);

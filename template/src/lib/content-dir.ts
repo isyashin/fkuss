@@ -1,9 +1,10 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import path from "node:path";
 import { lstat, realpath } from "node:fs/promises";
 
 /** Абсолютный корень runtime-контента текущего tenant-а. */
 export function getContentDir(): string {
-  const configured = process.env.CONTENT_DIR?.trim();
+  const configured = runtimeEnv().CONTENT_DIR?.trim();
   // Runtime content is mounted separately from the standalone bundle.
   return path.resolve(/*turbopackIgnore: true*/ configured || path.join(process.cwd(), "content"));
 }

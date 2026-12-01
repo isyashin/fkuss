@@ -26,11 +26,16 @@ export function isGuestCabinetEnabled(
 }
 
 /** SMTP кабинета: настройки сайта, при пустых — env сайта (dev-фолбэк). */
-export function getSmtpConfig(cabinet: GuestCabinetSettings): { url: string; from: string } {
-  return {
-    url: cabinet.smtpUrl.trim() || process.env.SMTP_URL || "",
-    from: cabinet.smtpFrom.trim() || process.env.SMTP_FROM || "noreply@example.ru",
-  };
+export function getSmtpConfig(cabinet: GuestCabinetSettings, env: Record<string, string | undefined> = process.env): { url: string; from: string } {
+  if (env.ECO_TEST_MODE === "1") {
+    let url = "";
+    try {
+      const sink = new URL(env.ECO_SMTP_URL ?? "");
+      if (sink.protocol === "smtp:" && ["mail", "eco-mail", "localhost", "127.0.0.1"].includes(sink.hostname) && sink.port === "1025") url = sink.href;
+    } catch { /* Missing/invalid sink fails closed. */ }
+    return { url, from: env.SMTP_FROM || "test@eco.local" };
+  }
+  return { url: cabinet.smtpUrl.trim() || env.SMTP_URL || "", from: cabinet.smtpFrom.trim() || env.SMTP_FROM || "noreply@example.ru" };
 }
 
 /** Деньги: списание бонусов допустимо только при включённом кабинете. */

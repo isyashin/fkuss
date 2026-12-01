@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/tenancy";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getAdminActor } from "@/lib/admin-auth";
@@ -149,7 +150,7 @@ async function SectionDeliveryZones({ settings }: { settings: Awaited<ReturnType
   return <div className={styles.editorCard}>
     <h2 className={styles.editorTitle}>Зоны и условия доставки</h2>
     <p className={styles.editorHint}>Geo-режим: полигональные зоны на карте с тарифами. Работает при наличии ключей Яндекс.Карт в среде сайта.</p>
-    <DeliveryTabs options={options} settings={settings} restaurantCenter={restaurantCenter} ymapsKey={process.env.YANDEX_MAPS_API_KEY ?? ""} />
+    <DeliveryTabs options={options} settings={settings} restaurantCenter={restaurantCenter} ymapsKey={runtimeEnv().YANDEX_MAPS_API_KEY ?? ""} />
   </div>;
 }
 

@@ -23,6 +23,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://test:test@localhost:5432/template_test
+      TEST_DATABASE_URL_2: postgresql://test:test@localhost:5432/template_eco_test
     steps:
       - uses: actions/checkout@v5
       - name: Test topology ownership and configuration
@@ -39,6 +40,13 @@ jobs:
       - name: Apply all template migrations
         run: npx prisma migrate deploy
         working-directory: template
+      - name: Prepare second isolated Eco database
+        env:
+          PGPASSWORD: test
+        run: |
+          psql -h localhost -U test -d template_test -v ON_ERROR_STOP=1 -c "CREATE DATABASE template_eco_test;"
+          DATABASE_URL=postgresql://test:test@localhost:5432/template_eco_test npx prisma migrate deploy
+        working-directory: template
       - name: Verify template migrations
         run: npx prisma migrate status
         working-directory: template
@@ -49,6 +57,9 @@ jobs:
         working-directory: template
       - run: npm run build
         working-directory: template
+      - run: node scripts/check-eco-runtime.mjs
+        working-directory: template
+      - run: python3 -m unittest discover -s eco/tests -p '*_test.py'
       - run: node scripts/check-proxy-registered.mjs
         working-directory: template
       - name: Build and verify publication migrator

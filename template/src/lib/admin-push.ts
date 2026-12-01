@@ -1,3 +1,4 @@
+import { runtimeEnv, withTenantTask } from "@/lib/tenancy";
 /**
  * Web push для админки: подписки устройств, outbox-доставки событий
  * (AdminEvent → AdminPushDelivery) и транспорт отправки.
@@ -65,11 +66,13 @@ export function pushErrorCode(error: unknown): PushErrorCode {
 export const DEFAULT_VAPID_SUBJECT = "mailto:push@fkuss.ru";
 
 /** Включено, когда задана пара ключей. NEXT_PUBLIC_* не используем: образ общий, ключи — per-site. */
-export function isPushConfigured(env: Record<string, string | undefined> = process.env): boolean {
+export function isPushConfigured(env: Record<string, string | undefined> = runtimeEnv()): boolean {
+  if (env.ECO_TEST_MODE === "1") return false;
   return Boolean(env.VAPID_PUBLIC_KEY?.trim() && env.VAPID_PRIVATE_KEY?.trim());
 }
 
-export function getVapidConfig(env: Record<string, string | undefined> = process.env) {
+export function getVapidConfig(env: Record<string, string | undefined> = runtimeEnv()) {
+  if (env.ECO_TEST_MODE === "1") return null;
   const publicKey = env.VAPID_PUBLIC_KEY?.trim();
   const privateKey = env.VAPID_PRIVATE_KEY?.trim();
   if (!publicKey || !privateKey) return null;
@@ -299,7 +302,7 @@ export async function processPushDeliveries(
  */
 export function schedulePushAttempt(kind: "order" | "booking", reference: string): void {
   if (!isPushConfigured()) return;
-  after(async () => {
+  after(() => withTenantTask(async () => {
     try {
       const prisma = getPrisma();
       const event = await prisma.adminEvent.findUnique({
@@ -311,7 +314,7 @@ export function schedulePushAttempt(kind: "order" | "booking", reference: string
     } catch {
       // доставка не должна ронять ответ гостю
     }
-  });
+  }));
 }
 
 export type PushSubscriptionInput = {
